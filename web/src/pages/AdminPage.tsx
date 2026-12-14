@@ -7,7 +7,20 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Textarea } from '@/components/ui/textarea'
 import { Field } from '@/components/Field'
 import { PageHeader } from '@/components/PageHeader'
+import { toast } from '@/lib/toast'
 import { api, apiText, downloadFile, errorMessage } from '@/lib/api'
+
+const SAMPLE_INLINE = `users:
+  - username: jdoe
+    email: jdoe@example.com
+    full_name: Jane Doe
+    role: user
+    password: changeme
+tickets:
+  - title: Example ticket
+    description: Created by import
+    priority: medium
+    requester_id: "3"`
 
 const REPORT_TEMPLATES = ['summary', 'tickets', 'users', 'priority']
 
@@ -102,7 +115,9 @@ function PingPanel() {
     try {
       const res = await api<{ output: string }>('/admin/ping', { method: 'POST', json: { host } })
       setOutput(res.output)
+      toast.success('Ping finished')
     } catch (err) {
+      toast.error(errorMessage(err))
       setError(errorMessage(err))
     }
   }
@@ -131,6 +146,15 @@ function ImportPanel() {
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
 
+  async function loadSample() {
+    try {
+      setYaml(await apiText('/admin/import/sample'))
+      toast.info('Sample loaded into the editor')
+    } catch (err) {
+      toast.error(errorMessage(err))
+    }
+  }
+
   async function importYaml(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
     setBusy(true)
@@ -143,7 +167,9 @@ function ImportPanel() {
         body: yaml,
       })
       setMessage(res.message)
+      toast.info('Import accepted. It runs in the background; check the server log for skipped rows.')
     } catch (err) {
+      toast.error(errorMessage(err))
       setError(errorMessage(err))
     } finally {
       setBusy(false)
@@ -156,7 +182,18 @@ function ImportPanel() {
         <CardTitle>YAML import</CardTitle>
         <CardDescription>Paste a YAML document and submit it to the import endpoint.</CardDescription>
       </CardHeader>
-      <CardContent>
+      <CardContent className="space-y-4">
+        <div className="space-y-2 rounded-md border bg-muted/40 p-3 text-xs">
+          <div className="font-medium">Expected format</div>
+          <p className="text-muted-foreground">
+            Top-level <code>users</code> and <code>tickets</code> lists. User fields: username, email, full_name, role (user | agent | admin), password. Ticket fields: title,
+            description, priority, requester_id (a user ID).
+          </p>
+          <pre className="overflow-auto rounded bg-background p-2">{SAMPLE_INLINE}</pre>
+          <Button type="button" variant="outline" size="sm" onClick={() => void loadSample()}>
+            Load full sample
+          </Button>
+        </div>
         <form onSubmit={importYaml} className="space-y-4">
           <Textarea rows={14} className="font-mono text-xs" value={yaml} onChange={(e) => setYaml(e.target.value)} placeholder="key: value" />
           {error && <p className="text-sm text-destructive">{error}</p>}
@@ -182,7 +219,14 @@ function ExportPanel() {
       <CardContent className="space-y-4">
         <Button
           variant="outline"
-          onClick={() => downloadFile('/admin/export', 'export.json').catch((err) => setError(errorMessage(err)))}
+          onClick={() =>
+            downloadFile('/admin/export', 'export.json')
+              .then(() => toast.success('Export downloaded'))
+              .catch((err) => {
+                toast.error(errorMessage(err))
+                setError(errorMessage(err))
+              })
+          }
         >
           Download export
         </Button>

@@ -1,15 +1,17 @@
 import { useState, type FormEvent } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { AuthShell } from '@/components/AuthShell'
 import { Field } from '@/components/Field'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { api, errorMessage, setToken } from '@/lib/api'
+import { toast } from '@/lib/toast'
 import { setUser } from '@/lib/session'
 import type { User } from '@/types'
 
 export default function LoginPage() {
   const navigate = useNavigate()
+  const [params] = useSearchParams()
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState<string | null>(null)
@@ -23,8 +25,15 @@ export default function LoginPage() {
       const res = await api<{ token: string; user: User }>('/auth/login', { method: 'POST', json: { username, password } })
       setToken(res.token)
       setUser(res.user)
+      const next = params.get('next')
+      if (next) {
+        // post-login bounce goes through the server's redirect helper (GET /api/v1/redirect?url=)
+        window.location.href = `/api/v1/redirect?url=${encodeURIComponent(next)}`
+        return
+      }
       navigate('/')
     } catch (err) {
+      toast.error(errorMessage(err))
       setError(errorMessage(err))
     } finally {
       setBusy(false)

@@ -5,6 +5,8 @@ import { Input } from '@/components/ui/input'
 import { Field } from '@/components/Field'
 import { PageHeader } from '@/components/PageHeader'
 import { api, errorMessage } from '@/lib/api'
+import { toast } from '@/lib/toast'
+import { RoleBadge } from '@/components/RoleBadge'
 import { setUser } from '@/lib/session'
 import { formatDate } from '@/lib/utils'
 import type { User, UserUpdate } from '@/types'
@@ -13,7 +15,6 @@ export default function ProfilePage() {
   const [me, setMe] = useState<User | null>(null)
   const [form, setForm] = useState({ full_name: '', email: '', password: '' })
   const [error, setError] = useState<string | null>(null)
-  const [notice, setNotice] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
 
   useEffect(() => {
@@ -30,8 +31,6 @@ export default function ProfilePage() {
     e.preventDefault()
     if (!me) return
     setBusy(true)
-    setError(null)
-    setNotice(null)
     const body: UserUpdate = { ...me, full_name: form.full_name, email: form.email }
     if (form.password) body.password = form.password
     try {
@@ -40,9 +39,9 @@ export default function ProfilePage() {
       setMe(next)
       setUser(next)
       setForm({ full_name: next.full_name, email: next.email, password: '' })
-      setNotice('Profile saved')
+      toast.success('Profile saved')
     } catch (err) {
-      setError(errorMessage(err))
+      toast.error(errorMessage(err))
     } finally {
       setBusy(false)
     }
@@ -53,8 +52,9 @@ export default function ProfilePage() {
   return (
     <div className="space-y-6">
       <PageHeader title="Profile" description={`Username ${me.username} · Member since ${formatDate(me.created_at)}`} />
-      {error && <p className="text-sm text-destructive">{error}</p>}
-      {notice && <p className="text-sm text-muted-foreground">{notice}</p>}
+      <div className="flex items-center gap-2 text-sm text-muted-foreground">
+        Role: <RoleBadge role={me.role} />
+      </div>
       <Card className="max-w-2xl">
         <CardHeader>
           <CardTitle>Account details</CardTitle>

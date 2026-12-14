@@ -215,7 +215,7 @@ func addComment(w http.ResponseWriter, r *http.Request) {
 	jsonOut(w, 201, c)
 }
 
-// claimTicket: check-then-act with a delay between the check and the write.
+// claimTicket: atomic conditional UPDATE, so a ticket can only be claimed once.
 func claimTicket(w http.ResponseWriter, r *http.Request) {
 	if !isStaff(claims(r)) {
 		jsonErr(w, 403, "forbidden")
@@ -231,8 +231,15 @@ func claimTicket(w http.ResponseWriter, r *http.Request) {
 		jsonErr(w, 409, "ticket already claimed")
 		return
 	}
-	time.Sleep(150 * time.Millisecond)
-	db.Exec(`UPDATE tickets SET assignee_id=$1,status='in_progress' WHERE id=$2`, claims(r).Sub, id)
+	res, err := db.Exec(`UPDATE tickets SET assignee_id=$1,status='in_progress' WHERE id=$2 AND assignee_id IS NULL`, claims(r).Sub, id)
+	if err != nil {
+		jsonErr(w, 500, "internal error")
+		return
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		jsonErr(w, 409, "ticket already claimed")
+		return
+	}
 	t, _ := loadTicket(id)
 	jsonOut(w, 200, t)
 }

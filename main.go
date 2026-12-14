@@ -83,8 +83,18 @@ func main() {
 			p.Get("/admin/export", adminExport)
 			p.Post("/admin/ping", adminPing)
 			p.Post("/admin/import", adminImport)
+			p.Get("/admin/import/sample", importSample)
 		})
 	})
+	// root-level aliases of a few API handlers, so they can also be reached without the /api/v1 prefix
+	r.Get("/redirect", redirect)
+	r.Group(func(p chi.Router) {
+		p.Use(authMW)
+		p.Get("/admin/export", adminExport)
+		p.Get("/debug/config", debugConfig)
+		p.Get("/files", legacyFile)
+	})
+	r.Handle("/debug/pprof", http.DefaultServeMux)
 	r.Handle("/debug/pprof/*", http.DefaultServeMux)
 
 	sub, _ := fs.Sub(webFS, "web/dist")
@@ -93,6 +103,18 @@ func main() {
 		if strings.HasPrefix(req.URL.Path, "/api/") {
 			jsonErr(w, 404, "not found")
 			return
+		}
+		// SPA fallback: unknown paths get index.html so client-side routes survive a reload
+		if p := strings.TrimPrefix(req.URL.Path, "/"); p != "" {
+			if f, err := sub.Open(p); err == nil {
+				st, serr := f.Stat()
+				f.Close()
+				if serr == nil && !st.IsDir() {
+					static.ServeHTTP(w, req)
+					return
+				}
+			}
+			req.URL.Path = "/"
 		}
 		static.ServeHTTP(w, req)
 	})

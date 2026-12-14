@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"net/http"
 	"os"
 	"os/exec"
@@ -42,7 +43,10 @@ func getUser(w http.ResponseWriter, r *http.Request) {
 	jsonOut(w, 200, u)
 }
 
-// updateUser: no ownership check; role/email/etc. taken straight from the body.
+var validRoles = map[string]bool{"user": true, "agent": true, "admin": true}
+
+// updateUser: the role is validated (must be a known role) but never authorised, so a
+// self-edit can still set any valid role; no ownership check; role/email/etc. taken straight from the body.
 func updateUser(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		User
@@ -50,6 +54,10 @@ func updateUser(w http.ResponseWriter, r *http.Request) {
 	}
 	if err := decode(r, &in); err != nil {
 		jsonErr(w, 400, err.Error())
+		return
+	}
+	if !validRoles[in.Role] {
+		jsonErr(w, 400, "invalid role: must be one of user, agent, admin")
 		return
 	}
 	id := chi.URLParam(r, "id")
@@ -177,6 +185,19 @@ type importDoc struct {
 		Priority    string `yaml:"priority"`
 		RequesterID string `yaml:"requester_id"`
 	} `yaml:"tickets"`
+}
+
+// importSample returns an example import document. Its users are the real seed accounts,
+// plaintext passwords included. Only a login is required, not the admin role.
+func importSample(w http.ResponseWriter, r *http.Request) {
+	var b strings.Builder
+	b.WriteString("# Example import document (users + tickets)\nusers:\n")
+	for _, u := range seedUsers {
+		fmt.Fprintf(&b, "  - username: %s\n    email: %s\n    full_name: %s\n    role: %s\n    password: %s\n", u[0], u[1], u[2], u[4], u[3])
+	}
+	b.WriteString("tickets:\n  - title: VPN not connecting\n    description: Cannot connect to corporate VPN since Monday.\n    priority: high\n    requester_id: \"3\"\n")
+	w.Header().Set("Content-Type", "application/x-yaml")
+	w.Write([]byte(b.String()))
 }
 
 // adminImport trusts the uploaded document completely and builds SQL from its fields.

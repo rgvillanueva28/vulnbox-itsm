@@ -1,11 +1,12 @@
 import { useEffect } from 'react'
 import { NavLink, Outlet, useNavigate } from 'react-router-dom'
-import { Bug, LayoutDashboard, LogOut, Plus, Shield, Ticket, User as UserIcon, Users, type LucideIcon } from 'lucide-react'
+import { Bug, Inbox, LayoutDashboard, LogOut, Plus, Shield, User as UserIcon, Users, type LucideIcon } from 'lucide-react'
 import { api } from '@/lib/api'
 import { clearSession, setUser, useUser } from '@/lib/session'
 import { cn } from '@/lib/utils'
 import { ticketsTitle, type Role, type User } from '@/types'
 import { Button } from '@/components/ui/button'
+import { RoleBadge } from '@/components/RoleBadge'
 
 interface NavItem {
   to: string
@@ -17,7 +18,7 @@ interface NavItem {
 function navFor(role: Role | undefined): NavItem[] {
   const items: NavItem[] = [
     { to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true },
-    { to: '/tickets', label: ticketsTitle(role), icon: Ticket, end: true },
+    { to: '/tickets', label: ticketsTitle(role), icon: Inbox, end: true },
     { to: '/tickets/new', label: 'New ticket', icon: Plus, end: true },
     { to: '/profile', label: 'Profile', icon: UserIcon, end: true },
   ]
@@ -72,7 +73,12 @@ export function Layout() {
             </nav>
           </div>
           <div className="flex items-center gap-3">
-            {me && <span className="text-sm text-muted-foreground">{me.full_name || me.username}</span>}
+            {me && (
+              <span className="flex items-center gap-2 text-sm text-muted-foreground">
+                {me.full_name || me.username}
+                <RoleBadge role={me.role} />
+              </span>
+            )}
             <Button variant="outline" size="sm" onClick={logout}>
               <LogOut className="h-4 w-4" />
               Log out

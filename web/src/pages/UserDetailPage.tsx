@@ -7,6 +7,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Field } from '@/components/Field'
 import { PageHeader } from '@/components/PageHeader'
 import { api, errorMessage } from '@/lib/api'
+import { toast } from '@/lib/toast'
+import { RoleBadge } from '@/components/RoleBadge'
 import { formatDate } from '@/lib/utils'
 import { ROLES, type Role, type User, type UserUpdate } from '@/types'
 
@@ -15,7 +17,6 @@ export default function UserDetailPage() {
   const [user, setUser] = useState<User | null>(null)
   const [form, setForm] = useState({ full_name: '', email: '', role: 'user' as Role, password: '' })
   const [error, setError] = useState<string | null>(null)
-  const [notice, setNotice] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
 
   useEffect(() => {
@@ -31,8 +32,6 @@ export default function UserDetailPage() {
     e.preventDefault()
     if (!user) return
     setBusy(true)
-    setError(null)
-    setNotice(null)
     const body: UserUpdate = { ...user, full_name: form.full_name, email: form.email, role: form.role }
     if (form.password) body.password = form.password
     try {
@@ -40,9 +39,9 @@ export default function UserDetailPage() {
       const next = { ...user, ...updated }
       setUser(next)
       setForm({ full_name: next.full_name, email: next.email, role: next.role, password: '' })
-      setNotice('User saved')
+      toast.success('User saved')
     } catch (err) {
-      setError(errorMessage(err))
+      toast.error(errorMessage(err))
     } finally {
       setBusy(false)
     }
@@ -53,8 +52,9 @@ export default function UserDetailPage() {
   return (
     <div className="space-y-6">
       <PageHeader title={user.username} description={`Member since ${formatDate(user.created_at)}`} />
-      {error && <p className="text-sm text-destructive">{error}</p>}
-      {notice && <p className="text-sm text-muted-foreground">{notice}</p>}
+      <div className="flex items-center gap-2 text-sm text-muted-foreground">
+        Role: <RoleBadge role={user.role} />
+      </div>
       <Card className="max-w-2xl">
         <CardHeader>
           <CardTitle>User details</CardTitle>

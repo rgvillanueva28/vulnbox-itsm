@@ -5,6 +5,7 @@ import { Field } from '@/components/Field'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { api, errorMessage, setToken } from '@/lib/api'
+import { toast } from '@/lib/toast'
 import { setUser } from '@/lib/session'
 import type { User } from '@/types'
 
@@ -26,8 +27,10 @@ export default function RegisterPage() {
       const res = await api<{ token: string; user: User }>('/auth/register', { method: 'POST', json: form })
       setToken(res.token)
       setUser(res.user)
+      toast.success('Account created')
       navigate('/')
     } catch (err) {
+      toast.error(errorMessage(err))
       setError(errorMessage(err))
     } finally {
       setBusy(false)

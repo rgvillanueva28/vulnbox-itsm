@@ -11,6 +11,7 @@ import { Field } from '@/components/Field'
 import { PageHeader } from '@/components/PageHeader'
 import { PriorityBadge, StatusBadge } from '@/components/TicketBadges'
 import { api, downloadFile, errorMessage, fetchBlobUrl } from '@/lib/api'
+import { toast } from '@/lib/toast'
 import { sanitizeHtml } from '@/lib/sanitize'
 import { useUser } from '@/lib/session'
 import { formatDate, formatSize } from '@/lib/utils'
@@ -27,6 +28,14 @@ import {
   type TicketDetail,
   type TicketStatus,
 } from '@/types'
+
+interface UrlPreview {
+  url: string
+  status: number
+  content_type: string
+  size: number
+  body: string
+}
 
 interface Draft {
   title: string
@@ -55,7 +64,8 @@ export default function TicketDetailPage() {
   const [ticket, setTicket] = useState<TicketDetail | null>(null)
   const [draft, setDraft] = useState<Draft | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const [notice, setNotice] = useState<string | null>(null)
+  const [preview, setPreview] = useState<UrlPreview | null>(null)
+  const [previewBusy, setPreviewBusy] = useState(false)
   const [comment, setComment] = useState('')
   const [attachUrl, setAttachUrl] = useState('')
   const [deleteOpen, setDeleteOpen] = useState(false)
@@ -77,14 +87,12 @@ export default function TicketDetailPage() {
   }, [load])
 
   async function runAction(action: () => Promise<unknown>, success?: string) {
-    setError(null)
-    setNotice(null)
     try {
       await action()
-      if (success) setNotice(success)
+      if (success) toast.success(success)
       await load()
     } catch (err) {
-      setError(errorMessage(err))
+      toast.error(errorMessage(err))
     }
   }
 
@@ -94,7 +102,7 @@ export default function TicketDetailPage() {
     const assigneeText = draft.assignee.trim()
     const assignee = assigneeText === '' ? null : Number(assigneeText)
     if (staff && assignee !== null && !Number.isInteger(assignee)) {
-      setError('Assignee must be a user ID')
+      toast.error('Assignee must be a user ID')
       return
     }
     const payload: TicketDetail = {
@@ -128,21 +136,35 @@ export default function TicketDetailPage() {
     void runAction(() => api<Attachment>(`/tickets/${id}/attachments`, { method: 'POST', body: form }), 'File uploaded')
   }
 
-  function attachFromUrl(e: FormEvent<HTMLFormElement>) {
+  async function previewUrl(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
     if (!attachUrl.trim()) return
+    setPreviewBusy(true)
+    setPreview(null)
+    try {
+      setPreview(await api<UrlPreview>(`/tickets/${id}/attachments/from-url`, { method: 'POST', json: { url: attachUrl } }))
+    } catch (err) {
+      toast.error(errorMessage(err))
+    } finally {
+      setPreviewBusy(false)
+    }
+  }
+
+  function saveFromUrl() {
     void runAction(async () => {
-      await api<Attachment>(`/tickets/${id}/attachments/from-url`, { method: 'POST', json: { url: attachUrl } })
+      await api<Attachment>(`/tickets/${id}/attachments/from-url`, { method: 'POST', json: { url: attachUrl, save: true } })
       setAttachUrl('')
+      setPreview(null)
     }, 'Attachment added from URL')
   }
 
   async function deleteTicket() {
     try {
       await api<{ message: string }>(`/tickets/${id}`, { method: 'DELETE' })
+      toast.success('Ticket deleted')
       navigate('/tickets', { replace: true })
     } catch (err) {
-      setError(errorMessage(err))
+      toast.error(errorMessage(err))
       setDeleteOpen(false)
     }
   }
@@ -176,9 +198,6 @@ export default function TicketDetailPage() {
         <PriorityBadge priority={ticket.priority} />
         <Badge variant="outline">Assignee: {ticket.assignee_id ?? 'unassigned'}</Badge>
       </div>
-
-      {error && <p className="text-sm text-destructive">{error}</p>}
-      {notice && <p className="text-sm text-muted-foreground">{notice}</p>}
 
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="space-y-6 lg:col-span-2">
@@ -218,7 +237,9 @@ export default function TicketDetailPage() {
           <Card>
             <CardHeader>
               <CardTitle>Attachments</CardTitle>
-              <CardDescription>Upload a file or attach one from a URL.</CardDescription>
+              <CardDescription>
+                Upload a file or fetch one from a URL. Allowed file types: images (.png, .jpg, .jpeg, .gif), documents (.pdf, .txt, .log, .csv, .doc, .docx, .xls, .xlsx) and archives (.zip).
+              </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
               {ticket.attachments.length === 0 && <p className="text-sm text-muted-foreground">No attachments.</p>}
@@ -228,19 +249,32 @@ export default function TicketDetailPage() {
               <div className="grid gap-4 md:grid-cols-2">
                 <Field label="Upload file" htmlFor="upload">
                   <Input id="upload" type="file" onChange={uploadFile} />
+                  <p className="text-xs text-muted-foreground">Allowed: .png .jpg .jpeg .gif .pdf .txt .log .csv .doc .docx .xls .xlsx .zip</p>
                 </Field>
-                <form onSubmit={attachFromUrl} className="space-y-1.5">
+                <form onSubmit={(e) => void previewUrl(e)} className="space-y-1.5">
                   <label htmlFor="attach_url" className="text-sm font-medium">
-                    Attach from URL
+                    Fetch from URL
                   </label>
                   <div className="flex gap-2">
                     <Input id="attach_url" type="url" placeholder="https://..." value={attachUrl} onChange={(e) => setAttachUrl(e.target.value)} />
-                    <Button type="submit" variant="secondary">
-                      Attach
+                    <Button type="submit" variant="secondary" disabled={previewBusy}>
+                      Preview
                     </Button>
                   </div>
+                  <p className="text-xs text-muted-foreground">Fetches the URL and shows the response. Nothing is attached until you confirm.</p>
                 </form>
               </div>
+              {preview && (
+                <div className="space-y-2 rounded-md border p-3">
+                  <div className="text-xs text-muted-foreground">
+                    HTTP {preview.status} · {preview.content_type || 'unknown type'} · {formatSize(preview.size)} (first 64 KB)
+                  </div>
+                  <pre className="max-h-64 overflow-auto whitespace-pre-wrap break-all rounded bg-muted p-2 text-xs">{preview.body || '(empty body)'}</pre>
+                  <Button size="sm" onClick={saveFromUrl}>
+                    Attach this file
+                  </Button>
+                </div>
+              )}
             </CardContent>
           </Card>
         </div>

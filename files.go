@@ -94,7 +94,10 @@ func uploadAttachment(w http.ResponseWriter, r *http.Request) {
 
 func attachFromURL(w http.ResponseWriter, r *http.Request) {
 	tid, _ := strconv.Atoi(chi.URLParam(r, "id"))
-	var in struct{ URL string }
+	var in struct {
+		URL  string
+		Save bool
+	}
 	decode(r, &in)
 	resp, err := http.Get(in.URL) // no allow-list, follows redirects, any scheme http/https
 	if err != nil {
@@ -102,6 +105,15 @@ func attachFromURL(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer resp.Body.Close()
+	if !in.Save {
+		// preview only: nothing is stored, the response is echoed back to the caller
+		b, _ := io.ReadAll(io.LimitReader(resp.Body, 64<<10))
+		jsonOut(w, 200, map[string]any{
+			"url": in.URL, "status": resp.StatusCode, "content_type": resp.Header.Get("Content-Type"),
+			"size": len(b), "body": string(b), "saved": false,
+		})
+		return
+	}
 	name := filepath.Base(resp.Request.URL.Path)
 	if name == "/" || name == "." {
 		name = "download.bin"

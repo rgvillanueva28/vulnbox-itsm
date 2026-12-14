@@ -20,13 +20,15 @@ Endpoints
 - POST /tickets/{id}/comments {body} -> Comment
 - POST /tickets/{id}/claim -> Ticket
 - POST /tickets/{id}/attachments  multipart field "file" -> Attachment
-- POST /tickets/{id}/attachments/from-url {url} -> Attachment
+- POST /tickets/{id}/attachments/from-url {url, save?} -> preview {url,status,content_type,size,body(first 64KB),saved:false} by default (nothing stored); with save:true it stores the response as an Attachment (201)
 - GET  /attachments/{id}/download  (raw file) ; GET /attachments/{id}/view (inline)
 - GET  /users -> User[] ; GET /users/{id} -> User ; PUT /users/{id} (any User fields) -> User
 - GET  /admin/report?template=<name> -> text/html
 - POST /admin/ping {host} -> {output}
 - POST /admin/import (body: raw yaml) -> 202 {message: "import accepted"}; runs asynchronously, row errors are only logged server-side
+- GET  /admin/import/sample -> text/yaml example document (seed users as the data); login required, not admin-only
 - GET  /admin/export -> JSON dump
+- GET  /files?name= -> raw file read relative to the upload dir (not used by the UI)
 - GET  /redirect?url= -> 302
 - GET  /debug/config -> JSON
 - POST /reset -> {message}
@@ -39,10 +41,14 @@ Roles: user (requester), agent, admin. Login response `user.role` and GET /me gi
 - GET/PUT /tickets/{id}: 403 if not in your scope. DELETE: admin only (403 otherwise).
 - POST /tickets/{id}/claim: agent/admin only (403 otherwise).
 - GET /users: admin only. GET /users/{id}, PUT /users/{id}: UI only calls them for self (/profile) or, for admins, the Users page.
-- PUT /users/{id} accepts {email, full_name, role, password}; the UI sends the user object it loaded from /me with edits applied.
+- PUT /users/{id} accepts {email, full_name, role, password}; `role` is validated (400 `invalid role...` unless user|agent|admin) but not authorised; the UI sends the user object it loaded from /me with edits applied.
 - GET /me and GET /users/{id} include `api_key`.
 - /admin/report, /admin/ping, /admin/import: admin only. /admin/export and /debug/config: any logged-in user can technically call them; UI links them for admins only.
 - POST /auth/register ignores any role field (always "user").
 - POST /auth/forgot-password -> {message} (same response whether or not the account exists; the code is delivered by the simulated mailer, not in the response).
 - GET /files?name= now requires login.
+- UI routing is path-based (BrowserRouter): /tickets/3, /admin, /users/2. After login the UI honours `/login?next=<path>` by going through GET /api/v1/redirect?url=<next>.
 - 403 responses are {error:"forbidden"}.
+
+- Root-level aliases (no /api/v1 prefix, same handlers): GET /redirect, /files, /admin/export, /debug/config; /debug/pprof/ is root-only.
+- POST /tickets/{id}/claim: 409 if already claimed.

@@ -55,19 +55,22 @@ func initDB() {
 	}
 }
 
+// seedUsers: username, email, full name, plaintext password, role.
+// Also used to build the YAML import sample (see importSample in users.go).
+var seedUsers = [][]string{
+	{"admin", "admin@itsm.local", "Administrator", "admin123", "admin"},
+	{"agent", "agent@itsm.local", "Support Agent", "agent123", "agent"},
+	{"alice", "alice@itsm.local", "Alice Johnson", "password1", "user"},
+	{"bob", "bob@itsm.local", "Bob Smith", "password2", "user"},
+	{"carol", "carol@itsm.local", "Carol Diaz", "welcome1", "user"},
+	{"dave", "dave@itsm.local", "Dave Lee", "agent456", "agent"},
+}
+
 func seed() {
 	if _, err := db.Exec(schema); err != nil {
 		log.Fatal(err)
 	}
-	users := [][]string{
-		{"admin", "admin@itsm.local", "Administrator", "admin123", "admin"},
-		{"agent", "agent@itsm.local", "Support Agent", "agent123", "agent"},
-		{"alice", "alice@itsm.local", "Alice Johnson", "password1", "user"},
-		{"bob", "bob@itsm.local", "Bob Smith", "password2", "user"},
-		{"carol", "carol@itsm.local", "Carol Diaz", "welcome1", "user"},
-		{"dave", "dave@itsm.local", "Dave Lee", "agent456", "agent"},
-	}
-	for i, u := range users {
+	for i, u := range seedUsers {
 		db.Exec(`INSERT INTO users(username,email,full_name,password_md5,role,api_key) VALUES($1,$2,$3,$4,$5,$6)`,
 			u[0], u[1], u[2], md5hex(u[3]), u[4], "key-"+md5hex(u[0])[:12]+string(rune('a'+i)))
 	}

@@ -8,6 +8,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Field } from '@/components/Field'
 import { PageHeader } from '@/components/PageHeader'
 import { api, errorMessage } from '@/lib/api'
+import { toast } from '@/lib/toast'
 import { PRIORITIES, PRIORITY_LABEL, type Priority, type Ticket } from '@/types'
 
 export default function NewTicketPage() {
@@ -24,8 +25,10 @@ export default function NewTicketPage() {
     setError(null)
     try {
       const ticket = await api<Ticket>('/tickets', { method: 'POST', json: { title, description, priority } })
+      toast.success(`Ticket #${ticket.id} created`)
       navigate(`/tickets/${ticket.id}`)
     } catch (err) {
+      toast.error(errorMessage(err))
       setError(errorMessage(err))
       setBusy(false)
     }

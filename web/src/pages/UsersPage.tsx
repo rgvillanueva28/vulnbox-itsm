@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Badge } from '@/components/ui/badge'
+import { RoleBadge } from '@/components/RoleBadge'
 import { Card, CardContent } from '@/components/ui/card'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { PageHeader } from '@/components/PageHeader'
@@ -50,7 +50,7 @@ export default function UsersPage() {
                   <TableCell>{u.full_name}</TableCell>
                   <TableCell>{u.email}</TableCell>
                   <TableCell>
-                    <Badge variant="outline">{u.role}</Badge>
+                    <RoleBadge role={u.role} />
                   </TableCell>
                   <TableCell>{formatDate(u.created_at)}</TableCell>
                 </TableRow>
