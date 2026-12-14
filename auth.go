@@ -68,8 +68,28 @@ func parseJWT(tok string) (*Claims, error) {
 	return &c, nil // exp never checked
 }
 
+// apiKeyAuth: a second, weaker auth path next to the JWT. Keys are generated
+// deterministically (md5 of username+email, or username alone for seed users -
+// see register() and seed()), so they can be computed offline from public info
+// instead of stolen, and there's no rate limit on guesses.
+func apiKeyAuth(r *http.Request) *Claims {
+	key := r.Header.Get("X-API-Key")
+	if key == "" {
+		return nil
+	}
+	u, err := scanUser(db.QueryRow(`SELECT `+userCols+` FROM users WHERE api_key=$1`, key))
+	if err != nil {
+		return nil
+	}
+	return &Claims{Sub: u.ID, User: u.Username, Role: u.Role, Exp: time.Now().Add(time.Hour).Unix()}
+}
+
 func authMW(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if c := apiKeyAuth(r); c != nil {
+			next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), ctxKey("claims"), c)))
+			return
+		}
 		tok := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
 		if tok == "" {
 			if ck, err := r.Cookie("session"); err == nil {

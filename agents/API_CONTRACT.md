@@ -1,4 +1,4 @@
-# API contract (UI <-> Go backend). All JSON, prefix /api/v1. Auth: `Authorization: Bearer <jwt>`.
+# API contract (UI <-> Go backend). All JSON, prefix /api/v1. Auth: `Authorization: Bearer <jwt>` (also accepted as a `session` cookie). An `X-API-Key` header is accepted as an alternate auth path ahead of the JWT (see VULNERABILITIES.md #30); the UI never sends it.
 
 Types
 - User {id, username, email, full_name, role: "user"|"agent"|"admin", created_at}
