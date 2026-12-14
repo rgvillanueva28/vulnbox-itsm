@@ -34,7 +34,7 @@ func env(k, d string) string {
 
 func main() {
 	cfg = Config{
-		Addr:      env("ADDR", "127.0.0.1:8088"),
+		Addr:      env("ADDR", "0.0.0.0:8088"),
 		DBURL:     env("DATABASE_URL", "postgres://postgres:postgres@127.0.0.1:5432/itsm?sslmode=disable"),
 		JWTSecret: env("JWT_SECRET", "secret"),
 		UploadDir: env("UPLOAD_DIR", "./uploads"),

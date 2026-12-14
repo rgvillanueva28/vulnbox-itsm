@@ -4,7 +4,7 @@ Guidance for AI coding agents (Claude Code, opencode, Codex, etc.) working in th
 
 ## What this is
 
-An **intentionally vulnerable** IT service-management portal (tickets, attachments, REST API) used as a local lab for practising web/API security testing. Bind to localhost only. The flaws are deliberate and catalogued in `agents/VULNERABILITIES.md` (28 numbered items with location, exploit hint and fix). Don't "fix" them unless asked; when adding or changing behaviour, keep `agents/VULNERABILITIES.md` accurate. `agents/API_CONTRACT.md` is the UI↔backend contract (including the role-based scoping rules in "Revision 2"); update it when endpoints change.
+An **intentionally vulnerable** IT service-management portal (tickets, attachments, REST API) used as a local lab for practising web/API security testing. Listens on all interfaces (`0.0.0.0:8088`) by default so it can be deployed on a public **test environment**; never run it anywhere that holds real data or credentials. The flaws are deliberate and catalogued in `agents/VULNERABILITIES.md` (28 numbered items with location, exploit hint and fix). Don't "fix" them unless asked; when adding or changing behaviour, keep `agents/VULNERABILITIES.md` accurate. `agents/API_CONTRACT.md` is the UI↔backend contract (including the role-based scoping rules in "Revision 2"); update it when endpoints change.
 
 ## Commands
 
@@ -12,7 +12,7 @@ Go and Node are not required locally; the binary is built in Docker.
 
 - `make build` — multi-stage Docker build (Node builds the UI, Go embeds it) and writes `./itsm-lab` to the repo root.
 - `make db` — start Postgres 16 via docker compose (tmpfs, data is lost on restart; port 127.0.0.1:5432).
-- `make run` — `db` + `./itsm-lab` on http://127.0.0.1:8088.
+- `make run` — `db` + `./itsm-lab` on http://0.0.0.0:8088 (set `ADDR=127.0.0.1:8088` to restrict to localhost).
 - `./itsm-lab --reset` — drop/recreate schema, reseed, wipe uploads, then exit.
 - UI only (needs local Node): `cd web && npm install && npm run dev` (Vite), `npm run build` (runs `tsc --noEmit` then `vite build`). The Go binary embeds `web/dist`, so rebuild the binary to ship UI changes.
 
