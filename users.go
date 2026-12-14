@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"os"
 	"os/exec"
+	"runtime"
 	"strconv"
 	"strings"
 	"text/template"
@@ -163,7 +164,13 @@ func adminPing(w http.ResponseWriter, r *http.Request) {
 	}
 	var in struct{ Host string }
 	decode(r, &in)
-	out, err := exec.Command("sh", "-c", "ping -c 1 -W 2 "+in.Host).CombinedOutput()
+	var cmd *exec.Cmd
+	if runtime.GOOS == "windows" {
+		cmd = exec.Command("cmd", "/C", "ping -n 1 -w 2000 "+in.Host)
+	} else {
+		cmd = exec.Command("sh", "-c", "ping -c 1 -W 2 "+in.Host)
+	}
+	out, err := cmd.CombinedOutput()
 	res := string(out)
 	if err != nil {
 		res += "\n" + err.Error()

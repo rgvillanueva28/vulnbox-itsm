@@ -6,11 +6,13 @@ COPY web/ ./
 RUN npm run build
 
 FROM golang:1.23 AS build
+ARG TARGETOS=linux
+ARG TARGETARCH=amd64
 WORKDIR /src
 COPY go.mod go.sum ./
 COPY *.go ./
 COPY --from=ui /src/web/dist ./web/dist
-RUN CGO_ENABLED=0 go build -ldflags="-s -w" -o /itsm-lab .
+RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -ldflags="-s -w" -o /out/itsm-lab .
 
 FROM scratch AS bin
-COPY --from=build /itsm-lab /itsm-lab
+COPY --from=build /out/ /

@@ -1,6 +1,7 @@
 # Built Go binary
 /itsm-lab
 *.exe
+/itsm-lab.exe
 *.test
 *.out
 
