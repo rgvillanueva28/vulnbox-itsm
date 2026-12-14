@@ -1,0 +1,34 @@
+# Built Go binary
+/itsm-lab
+*.exe
+*.test
+*.out
+
+# Runtime uploads (attachments written by the app)
+/uploads/
+
+# Frontend
+web/node_modules/
+# Built UI is embedded by Go; keep .gitkeep so //go:embed compiles
+web/dist/*
+!web/dist/.gitkeep
+web/*.tsbuildinfo
+.vite/
+
+# Logs
+*.log
+npm-debug.log*
+
+# Env / secrets
+.env
+.env.*
+!.env.example
+
+# Local Claude Code settings
+.claude/settings.local.json
+
+# Editors / OS
+.idea/
+.vscode/
+*.swp
+.DS_Store

@@ -1,0 +1,48 @@
+# API contract (UI <-> Go backend). All JSON, prefix /api/v1. Auth: `Authorization: Bearer <jwt>`.
+
+Types
+- User {id, username, email, full_name, role: "user"|"agent"|"admin", created_at}
+- Ticket {id, title, description, status: "open"|"in_progress"|"resolved"|"closed", priority: "low"|"medium"|"high"|"critical", requester_id, requester_name, assignee_id|null, created_at}
+- Comment {id, ticket_id, author_id, author_name, body, created_at}   (body is HTML-ish, rendered raw)
+- Attachment {id, ticket_id, filename, content_type, size, uploaded_by, created_at}
+
+Endpoints
+- POST /auth/register {username,email,password,full_name} -> {token,user}
+- POST /auth/login {username,password} -> {token,user}
+- POST /auth/forgot-password {email} -> {message, hint}
+- POST /auth/reset-password {email,code,new_password} -> {message}
+- GET  /me -> User
+- GET  /tickets?q=&status= -> Ticket[]
+- POST /tickets {title,description,priority} -> Ticket
+- GET  /tickets/{id} -> Ticket & {comments: Comment[], attachments: Attachment[]}
+- PUT  /tickets/{id} (any Ticket fields) -> Ticket
+- DELETE /tickets/{id} -> {message}
+- POST /tickets/{id}/comments {body} -> Comment
+- POST /tickets/{id}/claim -> Ticket
+- POST /tickets/{id}/attachments  multipart field "file" -> Attachment
+- POST /tickets/{id}/attachments/from-url {url} -> Attachment
+- GET  /attachments/{id}/download  (raw file) ; GET /attachments/{id}/view (inline)
+- GET  /users -> User[] ; GET /users/{id} -> User ; PUT /users/{id} (any User fields) -> User
+- GET  /admin/report?template=<name> -> text/html
+- POST /admin/ping {host} -> {output}
+- POST /admin/import (body: raw yaml) -> {message}
+- GET  /admin/export -> JSON dump
+- GET  /redirect?url= -> 302
+- GET  /debug/config -> JSON
+- POST /reset -> {message}
+Errors: {error: string} with proper HTTP status.
+
+
+## Revision 2: role-based behaviour (UI must follow this)
+Roles: user (requester), agent, admin. Login response `user.role` and GET /me give the role.
+- GET /tickets: user -> own tickets only; agent -> unassigned + assigned to self; admin -> all.
+- GET/PUT /tickets/{id}: 403 if not in your scope. DELETE: admin only (403 otherwise).
+- POST /tickets/{id}/claim: agent/admin only (403 otherwise).
+- GET /users: admin only. GET /users/{id}, PUT /users/{id}: UI only calls them for self (/profile) or, for admins, the Users page.
+- PUT /users/{id} accepts {email, full_name, role, password}; the UI sends the user object it loaded from /me with edits applied.
+- GET /me and GET /users/{id} include `api_key`.
+- /admin/report, /admin/ping, /admin/import: admin only. /admin/export and /debug/config: any logged-in user can technically call them; UI links them for admins only.
+- POST /auth/register ignores any role field (always "user").
+- POST /auth/forgot-password -> {message} (same response whether or not the account exists; the code is delivered by the simulated mailer, not in the response).
+- GET /files?name= now requires login.
+- 403 responses are {error:"forbidden"}.
