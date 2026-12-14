@@ -25,7 +25,7 @@ Endpoints
 - GET  /users -> User[] ; GET /users/{id} -> User ; PUT /users/{id} (any User fields) -> User
 - GET  /admin/report?template=<name> -> text/html
 - POST /admin/ping {host} -> {output}
-- POST /admin/import (body: raw yaml) -> {message}
+- POST /admin/import (body: raw yaml) -> 202 {message: "import accepted"}; runs asynchronously, row errors are only logged server-side
 - GET  /admin/export -> JSON dump
 - GET  /redirect?url= -> 302
 - GET  /debug/config -> JSON

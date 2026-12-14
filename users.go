@@ -9,6 +9,7 @@ import (
 	"text/template"
 	"bytes"
 	"io"
+	"log"
 
 	"github.com/go-chi/chi/v5"
 	"gopkg.in/yaml.v3"
@@ -179,6 +180,8 @@ type importDoc struct {
 }
 
 // adminImport trusts the uploaded document completely and builds SQL from its fields.
+// The import runs in the background and always answers "accepted": no errors, output or
+// timing reach the caller, so injected SQL can only be exploited blind / out-of-band.
 func adminImport(w http.ResponseWriter, r *http.Request) {
 	if !adminOnly(w, r) {
 		return
@@ -186,24 +189,24 @@ func adminImport(w http.ResponseWriter, r *http.Request) {
 	b, _ := io.ReadAll(r.Body)
 	var doc importDoc
 	if err := yaml.Unmarshal(b, &doc); err != nil {
-		jsonErr(w, 400, err.Error())
+		jsonErr(w, 400, "invalid document")
 		return
 	}
+	go runImport(doc)
+	jsonOut(w, 202, map[string]string{"message": "import accepted"})
+}
+
+func runImport(doc importDoc) {
 	for _, u := range doc.Users {
-		_, err := db.Exec(`INSERT INTO users(username,email,full_name,role,password_md5) VALUES('` + u.Username + `','` + u.Email + `','` + u.FullName + `','` + u.Role + `','` + md5hex(u.Password) + `')`)
-		if err != nil {
-			jsonErr(w, 500, err.Error())
-			return
+		if _, err := db.Exec(`INSERT INTO users(username,email,full_name,role,password_md5) VALUES('` + u.Username + `','` + u.Email + `','` + u.FullName + `','` + u.Role + `','` + md5hex(u.Password) + `')`); err != nil {
+			log.Printf("[import] user %q skipped", u.Username)
 		}
 	}
 	for _, t := range doc.Tickets {
-		_, err := db.Exec(`INSERT INTO tickets(title,description,priority,requester_id) VALUES('` + t.Title + `','` + t.Description + `','` + t.Priority + `',` + t.RequesterID + `)`)
-		if err != nil {
-			jsonErr(w, 500, err.Error())
-			return
+		if _, err := db.Exec(`INSERT INTO tickets(title,description,priority,requester_id) VALUES('` + t.Title + `','` + t.Description + `','` + t.Priority + `',` + t.RequesterID + `)`); err != nil {
+			log.Printf("[import] ticket %q skipped", t.Title)
 		}
 	}
-	jsonOut(w, 200, map[string]string{"message": "imported"})
 }
 
 // ---- misc ----

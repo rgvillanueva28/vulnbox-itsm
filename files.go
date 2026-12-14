@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/go-chi/chi/v5"
@@ -152,9 +153,10 @@ func viewAttachment(w http.ResponseWriter, r *http.Request) {
 	io.Copy(w, f)
 }
 
-// legacyFile: unauthenticated read relative to the upload dir.
+// legacyFile: login-required read relative to the upload dir; strips "../" once (bypassable).
 func legacyFile(w http.ResponseWriter, r *http.Request) {
 	name := r.URL.Query().Get("name")
+	name = strings.ReplaceAll(name, "../", "") // naive one-pass strip: "....//" survives
 	b, err := os.ReadFile(filepath.Join(cfg.UploadDir, name))
 	if err != nil {
 		jsonErr(w, 404, err.Error())
