@@ -6,7 +6,7 @@ set -euo pipefail
 task="${1:?usage: cheap-agent.sh \"<task>\"}"
 task="$task
 
-Constraint: Do not fix, patch, or \"clean up\" the intentional vulnerabilities catalogued in \`VULNERABILITIES.md\` (missing scope checks, weak JWT secret, SSRF fetch, etc.). If a task would touch one, stop and report it instead."
+Constraint: Do not fix, patch, or \"clean up\" the intentional vulnerabilities catalogued in \`agents/VULNERABILITIES.md\` (missing scope checks, weak JWT secret, SSRF fetch, etc.). If a task would touch one, stop and report it instead."
 
 CLAUDE_CHEAP_MODEL="${CLAUDE_CHEAP_MODEL:-haiku}"
 OPENCODE_CHEAP_MODEL="${OPENCODE_CHEAP_MODEL:-anthropic/claude-haiku-5-5}"
