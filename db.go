@@ -5,12 +5,42 @@ import (
 	"database/sql"
 	"encoding/hex"
 	"log"
+	"strings"
 	"time"
 
 	_ "github.com/jackc/pgx/v5/stdlib"
+	_ "modernc.org/sqlite"
 )
 
 var db *sql.DB
+
+type dialectKind int
+
+const (
+	dialectPostgres dialectKind = iota
+	dialectSQLite
+)
+
+// dbDialect is PostgreSQL unless DATABASE_URL selects SQLite.
+var dbDialect = dialectPostgres
+
+// sqliteDSN reports whether raw selects SQLite and returns the driver DSN/path.
+// Supported forms: sqlite:path, sqlite://path, sqlite3:path, sqlite3://path.
+func sqliteDSN(raw string) (string, bool) {
+	for _, prefix := range []string{"sqlite://", "sqlite3://", "sqlite:", "sqlite3:"} {
+		if strings.HasPrefix(raw, prefix) {
+			return strings.TrimPrefix(raw, prefix), true
+		}
+	}
+	return "", false
+}
+
+func likeOp() string {
+	if dbDialect == dialectSQLite {
+		return "LIKE"
+	}
+	return "ILIKE"
+}
 
 func md5hex(s string) string {
 	h := md5.Sum([]byte(s))
@@ -33,14 +63,47 @@ CREATE TABLE attachments(
 CREATE TABLE reset_codes(email TEXT, code TEXT, created_at TIMESTAMPTZ DEFAULT now());
 `
 
+const schemaSQLite = `
+DROP TABLE IF EXISTS attachments;
+DROP TABLE IF EXISTS comments;
+DROP TABLE IF EXISTS tickets;
+DROP TABLE IF EXISTS reset_codes;
+DROP TABLE IF EXISTS users;
+CREATE TABLE users(
+ id INTEGER PRIMARY KEY AUTOINCREMENT, username TEXT UNIQUE, email TEXT, full_name TEXT,
+ password_md5 TEXT, role TEXT DEFAULT 'user', api_key TEXT, created_at DATETIME DEFAULT CURRENT_TIMESTAMP);
+CREATE TABLE tickets(
+ id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT, description TEXT, status TEXT DEFAULT 'open',
+ priority TEXT DEFAULT 'medium', requester_id INTEGER, assignee_id INTEGER, created_at DATETIME DEFAULT CURRENT_TIMESTAMP);
+CREATE TABLE comments(
+ id INTEGER PRIMARY KEY AUTOINCREMENT, ticket_id INTEGER, author_id INTEGER, body TEXT, created_at DATETIME DEFAULT CURRENT_TIMESTAMP);
+CREATE TABLE attachments(
+ id INTEGER PRIMARY KEY AUTOINCREMENT, ticket_id INTEGER, filename TEXT, content_type TEXT, size INTEGER,
+ path TEXT, uploaded_by INTEGER, created_at DATETIME DEFAULT CURRENT_TIMESTAMP);
+CREATE TABLE reset_codes(email TEXT, code TEXT, created_at DATETIME DEFAULT CURRENT_TIMESTAMP);
+`
+
 func initDB() {
 	var err error
-	db, err = sql.Open("pgx", cfg.DBURL)
+	if dsn, ok := sqliteDSN(cfg.DBURL); ok {
+		dbDialect = dialectSQLite
+		db, err = sql.Open("sqlite", dsn)
+		// Keep a single connection so an in-memory database is shared and writes don't hit SQLITE_BUSY.
+		if db != nil {
+			db.SetMaxOpenConns(1)
+		}
+	} else {
+		dbDialect = dialectPostgres
+		db, err = sql.Open("pgx", cfg.DBURL)
+	}
 	if err != nil {
 		log.Fatal(err)
 	}
 	for i := 0; i < 30; i++ {
 		if err = db.Ping(); err == nil {
+			break
+		}
+		if dbDialect == dialectSQLite {
 			break
 		}
 		log.Printf("waiting for database: %v", err)
@@ -67,7 +130,11 @@ var seedUsers = [][]string{
 }
 
 func seed() {
-	if _, err := db.Exec(schema); err != nil {
+	s := schema
+	if dbDialect == dialectSQLite {
+		s = schemaSQLite
+	}
+	if _, err := db.Exec(s); err != nil {
 		log.Fatal(err)
 	}
 	for i, u := range seedUsers {

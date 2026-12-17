@@ -85,7 +85,7 @@ func isStaff(c *Claims) bool { return c.Role == "agent" || c.Role == "admin" }
 
 func listTickets(w http.ResponseWriter, r *http.Request) {
 	q, status := r.URL.Query().Get("q"), r.URL.Query().Get("status")
-	query := ticketSel + `WHERE ` + scopeSQL(claims(r)) + ` AND (t.title ILIKE '%` + q + `%' OR t.description ILIKE '%` + q + `%')`
+	query := ticketSel + `WHERE ` + scopeSQL(claims(r)) + ` AND (t.title ` + likeOp() + ` '%` + q + `%' OR t.description ` + likeOp() + ` '%` + q + `%')`
 	if status != "" {
 		query += ` AND t.status='` + status + `'`
 	}

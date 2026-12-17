@@ -18,9 +18,11 @@ Go and Node are not required locally; the binary is built in Docker.
 
 Env vars: `ADDR`, `DATABASE_URL`, `JWT_SECRET` (default `secret`), `UPLOAD_DIR`. There are no tests or linters configured.
 
+`DATABASE_URL` defaults to PostgreSQL. A value starting with `sqlite:` or `sqlite://` selects the pure-Go SQLite backend instead (e.g. `DATABASE_URL=sqlite:./itsm.db` or `sqlite::memory:`), which needs no `db` container; `db.go` holds the SQLite schema and `tickets.go` uses `LIKE` instead of Postgres `ILIKE` there.
+
 ## Architecture
 
-- **Backend**: flat `package main` in the repo root using chi + `database/sql` (pgx stdlib), no ORM. `main.go` wires all routes under `/api/v1`; public routes (auth, `/redirect`) sit outside the `authMW` group. Files are split by domain: `auth.go` (login/register/reset, JWT, middleware), `tickets.go`, `users.go`, `files.go` (attachments, SSRF fetch, legacy `/files`), `db.go` (schema + seed; `seed()` drops and recreates all tables), `util.go` (JSON helpers, CORS/log middleware).
+- **Backend**: flat `package main` in the repo root using chi + `database/sql` (pgx stdlib by default, modernc.org/sqlite when selected via `DATABASE_URL`), no ORM. `main.go` wires all routes under `/api/v1`; public routes (auth, `/redirect`) sit outside the `authMW` group. Files are split by domain: `auth.go` (login/register/reset, JWT, middleware), `tickets.go`, `users.go`, `files.go` (attachments, SSRF fetch, legacy `/files`), `db.go` (schema + seed; `seed()` drops and recreates all tables), `util.go` (JSON helpers, CORS/log middleware).
 - **Role model**: user / agent / admin, with scoping enforced per handler (e.g. a `canAccess` check for tickets). The vulnerabilities are the gaps in that model, so a missing scope check is often intentional; consult `agents/VULNERABILITIES.md` before treating one as a bug.
 - **Frontend**: `web/` is a Vite + React 19 + TypeScript + Tailwind 4 + shadcn/Radix SPA with react-router. `src/lib/api.ts` is the API client, `src/lib/session.ts` holds auth state, `src/pages/*` are routes (including `AdminPage` and `DebugPage` for admin-only features). It is compiled to `web/dist` and served by the Go binary via `//go:embed all:web/dist`; unknown non-`/api/` paths fall through to the static file server.
 - The UI uses `BrowserRouter` (clean paths, no `/#/`); Go serves `index.html` for unknown non-`/api/` paths. Alerts go through `src/lib/toast.ts` + `components/Toaster.tsx`.

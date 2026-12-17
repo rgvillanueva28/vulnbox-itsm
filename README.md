@@ -8,8 +8,9 @@ The vulnerability catalogue is in [`agents/VULNERABILITIES.md`](agents/VULNERABI
 
 ## What you need
 
-- [Docker](https://docs.docker.com/get-docker/) (Docker Desktop on Windows). Nothing else: Go and Node are **not** required, the app is built inside Docker.
+- [Docker](https://docs.docker.com/get-docker/) (Docker Desktop on Windows) to build the binary and run the default PostgreSQL backend. Go and Node are **not** required, the app is built inside Docker.
 - Linux: `make`. Windows: PowerShell (no `make` needed).
+- No Postgres container is needed when using SQLite (see below).
 
 ## Quick start
 
@@ -35,22 +36,42 @@ If scripts are blocked: `powershell -ExecutionPolicy Bypass -File .\scripts\lab.
 
 Then open **http://localhost:8088**.
 
+### SQLite backend (optional)
+
+PostgreSQL remains the default. To use SQLite instead, set `DATABASE_URL` to a `sqlite:` path; the schema and seed data are created automatically on first start. Run the binary directly (no need for `make run` / `lab.ps1 run`, which start the Postgres container):
+
+```bash
+# Linux
+DATABASE_URL=sqlite:./itsm.db ./itsm-lab
+
+# Windows (PowerShell)
+$env:DATABASE_URL = "sqlite:./itsm.db"; .\itsm-lab.exe
+```
+
+Also supported:
+
+- `sqlite:./path/to/file.db` and `sqlite://./path/to/file.db` — SQLite database files
+- `sqlite::memory:` — in-memory database (lost on exit)
+- `sqlite3:` / `sqlite3://` — aliases for the `sqlite:` prefixes
+
+`--reset` works the same way with either backend. Local database files (`*.db`, `*.sqlite`, `*.sqlite3`) are git-ignored.
+
 ## Common tasks
 
 | Task | Linux | Windows |
 |---|---|---|
-| Start database only | `make db` | `.\scripts\lab.ps1 db` |
+| Start Postgres only | `make db` | `.\scripts\lab.ps1 db` |
 | Reset to seed data | `./itsm-lab --reset` | `.\scripts\lab.ps1 reset` |
-| Stop database | `docker compose down` | `docker compose down` |
+| Stop Postgres | `docker compose down` | `docker compose down` |
 
-The database is in-memory (tmpfs), so data is also lost when the container restarts.
+The default PostgreSQL database is in-memory (tmpfs), so data is also lost when the container restarts. SQLite data persists in the file you choose (unless you use `sqlite::memory:`).
 
 ## Configuration (environment variables)
 
 | Variable | Default |
 |---|---|
 | `ADDR` | `0.0.0.0:8088` |
-| `DATABASE_URL` | `postgres://postgres:postgres@127.0.0.1:5432/itsm?sslmode=disable` |
+| `DATABASE_URL` | `postgres://postgres:postgres@127.0.0.1:5432/itsm?sslmode=disable` (use `sqlite:./itsm.db` or `sqlite::memory:` for SQLite) |
 | `JWT_SECRET` | `secret` |
 | `UPLOAD_DIR` | `./uploads` |
 | `AD_ENABLED` | `false` |
@@ -95,6 +116,7 @@ With `AD_ENABLED` unset/false, all local login, registration and password-reset 
 ## Good to know
 
 - Roles: user, agent, admin.
+- Database backend: PostgreSQL is the default; SQLite is selected with `DATABASE_URL=sqlite:<path>`.
 - Password-reset "emails" are printed to the server console as `[mailer]` lines.
 - The admin ping tool uses the OS shell: `sh` on Linux, `cmd` on Windows, so command-injection payloads differ (`; id` vs `& whoami`).
 - API contract: [`agents/API_CONTRACT.md`](agents/API_CONTRACT.md).

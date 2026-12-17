@@ -8,6 +8,11 @@
 # Runtime uploads (attachments written by the app)
 /uploads/
 
+# Local SQLite databases
+*.db
+*.sqlite
+*.sqlite3
+
 # Frontend
 web/node_modules/
 # Built UI is embedded by Go; keep .gitkeep so //go:embed compiles

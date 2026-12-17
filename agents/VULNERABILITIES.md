@@ -1,6 +1,8 @@
 # Vulnerability map (spoilers)
 
 > **AD mode note:** when Active Directory integration is enabled (`AD_ENABLED=true`), login authenticates against AD over LDAP and local self-service registration and password reset are disabled (API returns 403, UI hides them). Findings #1 (login SQLi), #11 (weak password reset) and #30 (register account enumeration) therefore apply only when AD mode is disabled; the other findings still apply.
+>
+> **Database note:** PostgreSQL is the default backend; SQLite can be selected with `DATABASE_URL=sqlite:<path>` (e.g. `sqlite:./itsm.db`, `sqlite::memory:`). All findings still apply, except that Postgres-specific payloads/errors differ: #21's `COPY ... TO PROGRAM` is Postgres-only (the raw SQL concatenation is still injectable on SQLite), #27's pgx error text reveals Postgres only on the default backend, and C5's direct-DB chain uses the leaked Postgres URL (SQLite exposes a local file path instead).
 
 Intentionally vulnerable. Intended for an isolated public test environment only (listens on 0.0.0.0 by default); never use real data. The app enforces a normal role model (user / agent / admin); the flaws below are the gaps in it.
 
