@@ -53,8 +53,44 @@ The database is in-memory (tmpfs), so data is also lost when the container resta
 | `DATABASE_URL` | `postgres://postgres:postgres@127.0.0.1:5432/itsm?sslmode=disable` |
 | `JWT_SECRET` | `secret` |
 | `UPLOAD_DIR` | `./uploads` |
+| `AD_ENABLED` | `false` |
+| `AD_URL` | (empty; required when AD is enabled, e.g. `ldap://dc.example.com:389`) |
+| `AD_BASE_DN` | (empty; required when AD is enabled, e.g. `DC=example,DC=com`) |
+| `AD_BIND_DN` | (empty; required when AD is enabled; service-account DN) |
+| `AD_BIND_PASSWORD` | (empty; required when AD is enabled; service-account password) |
+| `AD_USER_FILTER` | `(sAMAccountName=%s)` (`%s` is replaced with the escaped username) |
 
 Set them with `export ADDR=...` (Linux) or `$env:ADDR = "..."` (PowerShell).
+
+## Active Directory integration
+
+Optional, off by default. When `AD_ENABLED=true` (also accepts `1`/`yes`), the server validates `AD_URL`, `AD_BASE_DN`, `AD_BIND_DN` and `AD_BIND_PASSWORD` at startup and refuses to start if any are missing. Example:
+
+```bash
+export AD_ENABLED=true
+export AD_URL="ldap://dc.example.com:389"
+export AD_BASE_DN="DC=example,DC=com"
+export AD_BIND_DN="CN=svc-itsm,OU=Service Accounts,DC=example,DC=com"
+export AD_BIND_PASSWORD="..."
+# optional
+export AD_USER_FILTER="(sAMAccountName=%s)"
+```
+
+```powershell
+$env:AD_ENABLED = "true"
+$env:AD_URL = "ldap://dc.example.com:389"
+$env:AD_BASE_DN = "DC=example,DC=com"
+$env:AD_BIND_DN = "CN=svc-itsm,OU=Service Accounts,DC=example,DC=com"
+$env:AD_BIND_PASSWORD = "..."
+```
+
+When enabled:
+
+- `POST /api/v1/auth/login` binds to AD as the service account, searches for the user, then binds as the user's DN with the supplied password. No password is stored locally.
+- A matching local user is auto-provisioned the first time (role `user`); existing users keep their local role and API key, while email and full name are refreshed from AD.
+- Self-service registration and password reset are disabled (`403` from the API, hidden in the UI), since accounts and passwords are managed in Active Directory.
+
+With `AD_ENABLED` unset/false, all local login, registration and password-reset behaviour is unchanged.
 
 ## Good to know
 

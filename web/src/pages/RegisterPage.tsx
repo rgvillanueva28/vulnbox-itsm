@@ -7,10 +7,12 @@ import { Input } from '@/components/ui/input'
 import { api, errorMessage, setToken } from '@/lib/api'
 import { toast } from '@/lib/toast'
 import { setUser } from '@/lib/session'
+import { useAuthConfig } from '@/lib/authConfig'
 import type { User } from '@/types'
 
 export default function RegisterPage() {
   const navigate = useNavigate()
+  const authConfig = useAuthConfig()
   const [form, setForm] = useState({ username: '', email: '', full_name: '', password: '' })
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -35,6 +37,24 @@ export default function RegisterPage() {
     } finally {
       setBusy(false)
     }
+  }
+
+  if (!authConfig.registration_enabled) {
+    return (
+      <AuthShell
+        title="Create account"
+        description="Account creation is disabled."
+        footer={
+          <Link to="/login" className="underline">
+            Back to sign in
+          </Link>
+        }
+      >
+        <p className="text-sm text-muted-foreground">
+          Accounts are managed by Active Directory. Contact your administrator if you need access.
+        </p>
+      </AuthShell>
+    )
   }
 
   return (

@@ -137,6 +137,10 @@ func issue(w http.ResponseWriter, u User) {
 }
 
 func register(w http.ResponseWriter, r *http.Request) {
+	if adCfg.Enabled {
+		jsonErr(w, 403, "registration is disabled (Active Directory integration is active)")
+		return
+	}
 	var in struct {
 		Username, Email string
 		FullName        string `json:"full_name"`
@@ -163,6 +167,20 @@ func login(w http.ResponseWriter, r *http.Request) {
 		jsonErr(w, 400, err.Error())
 		return
 	}
+	if adCfg.Enabled {
+		a, ok := adAuthenticate(in.Username, in.Password)
+		if !ok {
+			jsonErr(w, 401, "invalid username or password")
+			return
+		}
+		u, err := provisionADUser(a)
+		if err != nil {
+			jsonErr(w, 500, "could not provision account")
+			return
+		}
+		issue(w, u)
+		return
+	}
 	q := `SELECT ` + userCols + ` FROM users WHERE username='` + in.Username + `' AND password_md5='` + md5hex(in.Password) + `'`
 	u, err := scanUser(db.QueryRow(q))
 	if err != nil {
@@ -182,6 +200,10 @@ func me(w http.ResponseWriter, r *http.Request) {
 }
 
 func forgotPassword(w http.ResponseWriter, r *http.Request) {
+	if adCfg.Enabled {
+		jsonErr(w, 403, "password reset is disabled (Active Directory integration is active)")
+		return
+	}
 	var in struct{ Email string }
 	decode(r, &in)
 	var n int
@@ -195,6 +217,10 @@ func forgotPassword(w http.ResponseWriter, r *http.Request) {
 }
 
 func resetPassword(w http.ResponseWriter, r *http.Request) {
+	if adCfg.Enabled {
+		jsonErr(w, 403, "password reset is disabled (Active Directory integration is active)")
+		return
+	}
 	var in struct {
 		Email, Code string
 		NewPassword string `json:"new_password"`

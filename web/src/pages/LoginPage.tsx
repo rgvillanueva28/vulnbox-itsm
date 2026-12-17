@@ -7,11 +7,13 @@ import { Input } from '@/components/ui/input'
 import { api, errorMessage, setToken } from '@/lib/api'
 import { toast } from '@/lib/toast'
 import { setUser } from '@/lib/session'
+import { useAuthConfig } from '@/lib/authConfig'
 import type { User } from '@/types'
 
 export default function LoginPage() {
   const navigate = useNavigate()
   const [params] = useSearchParams()
+  const authConfig = useAuthConfig()
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState<string | null>(null)
@@ -40,17 +42,30 @@ export default function LoginPage() {
     }
   }
 
+  const canRegister = authConfig.registration_enabled
+  const canReset = authConfig.password_reset_enabled
+  const footer =
+    canRegister || canReset ? (
+      <span>
+        {canRegister && (
+          <Link to="/register" className="underline">
+            Create account
+          </Link>
+        )}
+        {canRegister && canReset && ' · '}
+        {canReset && (
+          <Link to="/forgot-password" className="underline">
+            Forgot password?
+          </Link>
+        )}
+      </span>
+    ) : undefined
+
   return (
     <AuthShell
       title="Sign in"
-      description="Enter your credentials to access the portal."
-      footer={
-        <span>
-          <Link to="/register" className="underline">Create account</Link>
-          {' · '}
-          <Link to="/forgot-password" className="underline">Forgot password?</Link>
-        </span>
-      }
+      description={authConfig.ad_enabled ? 'Sign in with your Active Directory credentials to access the portal.' : 'Enter your credentials to access the portal.'}
+      footer={footer}
     >
       <form onSubmit={onSubmit} className="space-y-4">
         <Field label="Username" htmlFor="username">

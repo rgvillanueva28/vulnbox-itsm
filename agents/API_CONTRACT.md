@@ -7,10 +7,11 @@ Types
 - Attachment {id, ticket_id, filename, content_type, size, uploaded_by, created_at}
 
 Endpoints
-- POST /auth/register {username,email,password,full_name} -> {token,user}
-- POST /auth/login {username,password} -> {token,user}
-- POST /auth/forgot-password {email} -> {message, hint}
-- POST /auth/reset-password {email,code,new_password} -> {message}
+- GET  /auth/config -> {ad_enabled, registration_enabled, password_reset_enabled} (public)
+- POST /auth/register {username,email,password,full_name} -> {token,user} (403 when AD is enabled)
+- POST /auth/login {username,password} -> {token,user} (when AD is enabled, authenticates against Active Directory and auto-provisions a local user with role "user")
+- POST /auth/forgot-password {email} -> {message, hint} (403 when AD is enabled)
+- POST /auth/reset-password {email,code,new_password} -> {message} (403 when AD is enabled)
 - GET  /me -> User
 - GET  /tickets?q=&status= -> Ticket[]
 - POST /tickets {title,description,priority} -> Ticket
@@ -52,3 +53,10 @@ Roles: user (requester), agent, admin. Login response `user.role` and GET /me gi
 
 - Root-level aliases (no /api/v1 prefix, same handlers): GET /redirect, /files, /admin/export, /debug/config; /debug/pprof/ is root-only.
 - POST /tickets/{id}/claim: 409 if already claimed.
+
+## Revision 3: Active Directory mode
+Configured through environment variables (see README); disabled by default. `GET /auth/config` reports `{ad_enabled, registration_enabled, password_reset_enabled}` (the last two are `!ad_enabled`) and is public.
+- When AD is enabled, `POST /auth/login` authenticates against Active Directory over LDAP (service bind, user search, user bind) and auto-provisions the local user as role `user`; the local password login is not used.
+- When AD is enabled, `POST /auth/register`, `POST /auth/forgot-password` and `POST /auth/reset-password` return 403 with an error mentioning Active Directory.
+- The UI fetches `/auth/config`: with AD enabled, the login page notes AD sign-in, the register/forgot/reset forms are replaced by disabled notices, and the register/forgot links are hidden.
+- When AD is disabled, everything above behaves as in Revision 2.

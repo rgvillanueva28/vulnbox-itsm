@@ -5,8 +5,10 @@ import { Field } from '@/components/Field'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { api, errorMessage } from '@/lib/api'
+import { useAuthConfig } from '@/lib/authConfig'
 
 export default function ForgotPasswordPage() {
+  const authConfig = useAuthConfig()
   const [email, setEmail] = useState('')
   const [sent, setSent] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -24,6 +26,24 @@ export default function ForgotPasswordPage() {
     } finally {
       setBusy(false)
     }
+  }
+
+  if (!authConfig.password_reset_enabled) {
+    return (
+      <AuthShell
+        title="Password reset is disabled"
+        description="Password resets are managed by Active Directory."
+        footer={
+          <Link to="/login" className="underline">
+            Back to sign in
+          </Link>
+        }
+      >
+        <p className="text-sm text-muted-foreground">
+          Contact your administrator to change your Active Directory password.
+        </p>
+      </AuthShell>
+    )
   }
 
   return (

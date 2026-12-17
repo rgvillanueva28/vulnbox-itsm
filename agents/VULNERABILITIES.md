@@ -1,5 +1,7 @@
 # Vulnerability map (spoilers)
 
+> **AD mode note:** when Active Directory integration is enabled (`AD_ENABLED=true`), login authenticates against AD over LDAP and local self-service registration and password reset are disabled (API returns 403, UI hides them). Findings #1 (login SQLi), #11 (weak password reset) and #30 (register account enumeration) therefore apply only when AD mode is disabled; the other findings still apply.
+
 Intentionally vulnerable. Intended for an isolated public test environment only (listens on 0.0.0.0 by default); never use real data. The app enforces a normal role model (user / agent / admin); the flaws below are the gaps in it.
 
 Accounts: admin/admin123, agent/agent123, dave/agent456, alice/password1, bob/password2, carol/welcome1.

@@ -39,6 +39,7 @@ func main() {
 		JWTSecret: env("JWT_SECRET", "secret"),
 		UploadDir: env("UPLOAD_DIR", "./uploads"),
 	}
+	loadADConfig()
 	os.MkdirAll(cfg.UploadDir, 0777)
 	initDB()
 	for _, a := range os.Args[1:] {
@@ -54,6 +55,7 @@ func main() {
 	r.Use(corsMW, logMW)
 
 	r.Route("/api/v1", func(api chi.Router) {
+		api.Get("/auth/config", authConfig)
 		api.Post("/auth/register", register)
 		api.Post("/auth/login", login)
 		api.Post("/auth/forgot-password", forgotPassword)
