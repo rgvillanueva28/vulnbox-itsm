@@ -56,7 +56,7 @@ Roles: user (requester), agent, admin. Login response `user.role` and GET /me gi
 
 ## Revision 3: Active Directory mode
 Configured through environment variables (see README); disabled by default. `GET /auth/config` reports `{ad_enabled, registration_enabled, password_reset_enabled}` (the last two are `!ad_enabled`) and is public.
-- When AD is enabled, `POST /auth/login` authenticates against Active Directory over LDAP (service bind, user search, user bind) and auto-provisions the local user as role `user`; the local password login is not used.
+- When AD is enabled, `POST /auth/login` authenticates against Active Directory over LDAP (service bind, user search, user bind) and auto-provisions the local user. The local role is synced from AD `memberOf` on every login: membership in `AD_ADMIN_GROUP` (default `Domain Admins`) maps to `admin`, membership in `AD_AGENT_GROUP` (default `Account Operators`) maps to `agent`, otherwise `user`; admin takes precedence. The local password login is not used.
 - When AD is enabled, `POST /auth/register`, `POST /auth/forgot-password` and `POST /auth/reset-password` return 403 with an error mentioning Active Directory.
 - The UI fetches `/auth/config`: with AD enabled, the login page notes AD sign-in, the register/forgot/reset forms are replaced by disabled notices, and the register/forgot links are hidden.
 - The login page and app header show an auth-mode badge (`AD auth` when `ad_enabled`, otherwise `Local auth`) based on `/auth/config`.

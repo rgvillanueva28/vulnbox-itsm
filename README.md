@@ -80,6 +80,8 @@ The default PostgreSQL database is in-memory (tmpfs), so data is also lost when 
 | `AD_BIND_DN` | (empty; required when AD is enabled; service-account DN) |
 | `AD_BIND_PASSWORD` | (empty; required when AD is enabled; service-account password) |
 | `AD_USER_FILTER` | `(sAMAccountName=%s)` (`%s` is replaced with the escaped username) |
+| `AD_AGENT_GROUP` | `Account Operators` (AD group CN or full DN mapped to role `agent`) |
+| `AD_ADMIN_GROUP` | `Domain Admins` (AD group CN or full DN mapped to role `admin`) |
 
 Set them with `export ADDR=...` (Linux) or `$env:ADDR = "..."` (PowerShell).
 
@@ -95,6 +97,8 @@ export AD_BIND_DN="CN=svc-itsm,OU=Service Accounts,DC=example,DC=com"
 export AD_BIND_PASSWORD="..."
 # optional
 export AD_USER_FILTER="(sAMAccountName=%s)"
+export AD_AGENT_GROUP="Account Operators"
+export AD_ADMIN_GROUP="Domain Admins"
 ```
 
 ```powershell
@@ -108,7 +112,7 @@ $env:AD_BIND_PASSWORD = "..."
 When enabled:
 
 - `POST /api/v1/auth/login` binds to AD as the service account, searches for the user, then binds as the user's DN with the supplied password. No password is stored locally.
-- A matching local user is auto-provisioned the first time (role `user`); existing users keep their local role and API key, while email and full name are refreshed from AD.
+- A matching local user is auto-provisioned the first time; email and full name are refreshed from AD, and the role is synced from AD group membership on every login: members of `AD_ADMIN_GROUP` (default `Domain Admins`) become `admin`, members of `AD_AGENT_GROUP` (default `Account Operators`) become `agent`, everyone else becomes `user`. Admin takes precedence over agent. The API key is kept for existing users.
 - Self-service registration and password reset are disabled (`403` from the API, hidden in the UI), since accounts and passwords are managed in Active Directory.
 
 With `AD_ENABLED` unset/false, all local login, registration and password-reset behaviour is unchanged.

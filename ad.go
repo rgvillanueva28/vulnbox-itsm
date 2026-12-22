@@ -22,6 +22,8 @@ type ADConfig struct {
 	BindDN       string
 	BindPassword string
 	UserFilter   string
+	AgentGroup   string
+	AdminGroup   string
 }
 
 var adCfg ADConfig
@@ -42,6 +44,8 @@ func loadADConfig() {
 		BindDN:       env("AD_BIND_DN", ""),
 		BindPassword: env("AD_BIND_PASSWORD", ""),
 		UserFilter:   env("AD_USER_FILTER", "(sAMAccountName=%s)"),
+		AgentGroup:   env("AD_AGENT_GROUP", "Account Operators"),
+		AdminGroup:   env("AD_ADMIN_GROUP", "Domain Admins"),
 	}
 	if !adCfg.Enabled {
 		return
@@ -68,6 +72,7 @@ type adUser struct {
 	Username string
 	Email    string
 	FullName string
+	Role     string
 }
 
 func dialAD() (*ldap.Conn, error) {
@@ -107,7 +112,7 @@ func adAuthenticate(username, password string) (adUser, bool) {
 		10,
 		false,
 		filter,
-		[]string{"sAMAccountName", "mail", "displayName"},
+		[]string{"sAMAccountName", "mail", "displayName", "memberOf"},
 		nil,
 	)
 	res, err := conn.Search(req)
@@ -140,15 +145,83 @@ func adAuthenticate(username, password string) (adUser, bool) {
 	if out.FullName == "" {
 		out.FullName = out.Username
 	}
+	out.Role = adRoleForGroups(entry.GetAttributeValues("memberOf"))
 	return out, true
 }
 
+// adRoleForGroups maps AD group membership to an app role. Admin wins over
+// agent; users with no mapped group get the least-privileged role.
+func adRoleForGroups(memberOf []string) string {
+	if adGroupMatches(memberOf, adCfg.AdminGroup) {
+		return "admin"
+	}
+	if adGroupMatches(memberOf, adCfg.AgentGroup) {
+		return "agent"
+	}
+	return "user"
+}
+
+// adGroupMatches accepts either a group CN ("Domain Admins") or a full DN.
+func adGroupMatches(memberOf []string, want string) bool {
+	want = strings.TrimSpace(want)
+	if want == "" {
+		return false
+	}
+	wantIsDN := strings.Contains(want, "=")
+	var wantDN *ldap.DN
+	if wantIsDN {
+		wantDN, _ = ldap.ParseDN(want)
+	}
+	for _, group := range memberOf {
+		dn, err := ldap.ParseDN(group)
+		if err != nil {
+			continue
+		}
+		if wantIsDN {
+			if wantDN != nil && adDNEqual(dn, wantDN) {
+				return true
+			}
+			continue
+		}
+		if len(dn.RDNs) > 0 {
+			for _, attr := range dn.RDNs[0].Attributes {
+				if strings.EqualFold(attr.Type, "CN") && strings.EqualFold(attr.Value, want) {
+					return true
+				}
+			}
+		}
+	}
+	return false
+}
+
+func adDNEqual(a, b *ldap.DN) bool {
+	if a == nil || b == nil || len(a.RDNs) != len(b.RDNs) {
+		return false
+	}
+	for i := range a.RDNs {
+		if len(a.RDNs[i].Attributes) != len(b.RDNs[i].Attributes) {
+			return false
+		}
+		for j := range a.RDNs[i].Attributes {
+			aa, ba := a.RDNs[i].Attributes[j], b.RDNs[i].Attributes[j]
+			if !strings.EqualFold(aa.Type, ba.Type) || !strings.EqualFold(aa.Value, ba.Value) {
+				return false
+			}
+		}
+	}
+	return true
+}
+
 // provisionADUser returns the local user matching an AD identity, creating it
-// with role "user" if missing and refreshing email/full_name if it exists.
+// with the mapped role if missing and refreshing email/full_name/role if it exists.
 func provisionADUser(a adUser) (User, error) {
+	role := a.Role
+	if role == "" {
+		role = "user"
+	}
 	u, err := scanUser(db.QueryRow(`SELECT `+userCols+` FROM users WHERE username=$1`, a.Username))
 	if err == nil {
-		if _, uerr := db.Exec(`UPDATE users SET email=$1, full_name=$2 WHERE id=$3`, a.Email, a.FullName, u.ID); uerr != nil {
+		if _, uerr := db.Exec(`UPDATE users SET email=$1, full_name=$2, role=$3 WHERE id=$4`, a.Email, a.FullName, role, u.ID); uerr != nil {
 			return User{}, uerr
 		}
 		return scanUser(db.QueryRow(`SELECT `+userCols+` FROM users WHERE id=$1`, u.ID))
@@ -158,8 +231,8 @@ func provisionADUser(a adUser) (User, error) {
 	}
 
 	var id int
-	insErr := db.QueryRow(`INSERT INTO users(username,email,full_name,password_md5,role,api_key) VALUES($1,$2,$3,'','user',$4) RETURNING id`,
-		a.Username, a.Email, a.FullName, "key-"+md5hex(a.Username+a.Email)[:12]).Scan(&id)
+	insErr := db.QueryRow(`INSERT INTO users(username,email,full_name,password_md5,role,api_key) VALUES($1,$2,$3,'',$4,$5) RETURNING id`,
+		a.Username, a.Email, a.FullName, role, "key-"+md5hex(a.Username + a.Email)[:12]).Scan(&id)
 	if insErr != nil {
 		// Another request may have provisioned the same user concurrently.
 		if existing, serr := scanUser(db.QueryRow(`SELECT `+userCols+` FROM users WHERE username=$1`, a.Username)); serr == nil {

@@ -70,8 +70,10 @@ These are well-known lab credentials. Never expose an instance where they are st
 | `AD_BIND_DN` | empty | Service-account bind DN. |
 | `AD_BIND_PASSWORD` | empty | Service-account password. |
 | `AD_USER_FILTER` | `(sAMAccountName=%s)` | LDAP user search filter; `%s` is replaced with the escaped username. |
+| `AD_AGENT_GROUP` | `Account Operators` | AD group CN or full DN mapped to role `agent`. |
+| `AD_ADMIN_GROUP` | `Domain Admins` | AD group CN or full DN mapped to role `admin`. |
 
-When `AD_ENABLED=true`, `AD_URL`, `AD_BASE_DN`, `AD_BIND_DN`, and `AD_BIND_PASSWORD` are required; the process refuses to start if any are missing. In AD mode, local login is replaced by LDAP authentication and self-service registration/password reset are disabled.
+When `AD_ENABLED=true`, `AD_URL`, `AD_BASE_DN`, `AD_BIND_DN`, and `AD_BIND_PASSWORD` are required; the process refuses to start if any are missing. In AD mode, local login is replaced by LDAP authentication and self-service registration/password reset are disabled. On each AD login the local role is synced from group membership: `AD_ADMIN_GROUP` (default `Domain Admins`) → `admin`, `AD_AGENT_GROUP` (default `Account Operators`) → `agent`, otherwise `user` (admin takes precedence).
 
 SQLite selection:
 
