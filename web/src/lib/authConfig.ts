@@ -22,8 +22,8 @@ function loadAuthConfig(): Promise<AuthConfig> {
   return pending
 }
 
-export function useAuthConfig(): AuthConfig {
-  const [config, setConfig] = useState<AuthConfig>(DEFAULT_CONFIG)
+export function useLoadedAuthConfig(): AuthConfig | null {
+  const [config, setConfig] = useState<AuthConfig | null>(null)
 
   useEffect(() => {
     let active = true
@@ -36,4 +36,8 @@ export function useAuthConfig(): AuthConfig {
   }, [])
 
   return config
+}
+
+export function useAuthConfig(): AuthConfig {
+  return useLoadedAuthConfig() ?? DEFAULT_CONFIG
 }

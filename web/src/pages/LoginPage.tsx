@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { AuthShell } from '@/components/AuthShell'
+import { AuthModeBadge } from '@/components/AuthModeBadge'
 import { Field } from '@/components/Field'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -68,6 +69,10 @@ export default function LoginPage() {
       footer={footer}
     >
       <form onSubmit={onSubmit} className="space-y-4">
+        <div className="flex items-center justify-between gap-2 rounded-md border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
+          <span>Authentication mode</span>
+          <AuthModeBadge />
+        </div>
         <Field label="Username" htmlFor="username">
           <Input id="username" value={username} onChange={(e) => setUsername(e.target.value)} autoComplete="username" required />
         </Field>

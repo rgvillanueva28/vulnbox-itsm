@@ -59,4 +59,5 @@ Configured through environment variables (see README); disabled by default. `GET
 - When AD is enabled, `POST /auth/login` authenticates against Active Directory over LDAP (service bind, user search, user bind) and auto-provisions the local user as role `user`; the local password login is not used.
 - When AD is enabled, `POST /auth/register`, `POST /auth/forgot-password` and `POST /auth/reset-password` return 403 with an error mentioning Active Directory.
 - The UI fetches `/auth/config`: with AD enabled, the login page notes AD sign-in, the register/forgot/reset forms are replaced by disabled notices, and the register/forgot links are hidden.
+- The login page and app header show an auth-mode badge (`AD auth` when `ad_enabled`, otherwise `Local auth`) based on `/auth/config`.
 - When AD is disabled, everything above behaves as in Revision 2.

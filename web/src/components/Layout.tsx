@@ -7,6 +7,7 @@ import { cn } from '@/lib/utils'
 import { ticketsTitle, type Role, type User } from '@/types'
 import { Button } from '@/components/ui/button'
 import { RoleBadge } from '@/components/RoleBadge'
+import { AuthModeBadge } from '@/components/AuthModeBadge'
 
 interface NavItem {
   to: string
@@ -52,7 +53,10 @@ export function Layout() {
       <header className="border-b bg-background">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-4 py-3">
           <div className="flex items-center gap-6">
-            <span className="font-semibold">ITSM Portal</span>
+            <div className="flex items-center gap-2">
+              <span className="font-semibold">ITSM Portal</span>
+              <AuthModeBadge />
+            </div>
             <nav className="flex flex-wrap items-center gap-1">
               {navFor(me?.role).map(({ to, label, icon: Icon, end }) => (
                 <NavLink
