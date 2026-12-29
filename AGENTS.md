@@ -28,7 +28,7 @@ Env vars: `ADDR`, `DATABASE_URL`, `JWT_SECRET` (default `secret`), `UPLOAD_DIR`.
 - The UI uses `BrowserRouter` (clean paths, no `/#/`); Go serves `index.html` for unknown non-`/api/` paths. Alerts go through `src/lib/toast.ts` + `components/Toaster.tsx`.
 - `web/dist/.gitkeep` must exist so the embed compiles before the UI is built.
 - Password-reset codes are not returned by the API; they are printed to the server log as `[mailer]` lines.
-- Seed accounts are listed in `agents/VULNERABILITIES.md`.
+- Seed accounts are `admin`, `agent` and `alice`; their random passwords are printed to the server log by `seed()` (see `agents/VULNERABILITIES.md`).
 
 ## Cost-aware delegation
 

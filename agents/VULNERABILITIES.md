@@ -6,7 +6,7 @@
 
 Intentionally vulnerable. Intended for an isolated public test environment only (listens on 0.0.0.0 by default); never use real data. The app enforces a normal role model (user / agent / admin); the flaws below are the gaps in it.
 
-Accounts: admin/admin123, agent/agent123, dave/agent456, alice/password1, bob/password2, carol/welcome1.
+Accounts: `admin`, `agent` and `alice` (seed only). Their passwords are random and printed to the server log at seed time (`[seed] account ...`).
 Reset codes are "emailed" to the server's stdout (`[mailer] ...`). Reset data: `./itsm-lab --reset`.
 
 | # | OWASP | Where | How to find it | Fix |
@@ -54,7 +54,7 @@ Findings below don't map cleanly onto an A01-A10 category; given as CWE instead.
 | 30 | CWE-203 Observable discrepancy / account enumeration | `POST /auth/register` | response differs for a taken username (`"could not create account (username may be taken)"`) vs free one; contrast with `/auth/forgot-password`, which is intentionally generic | generic response, or a uniqueness check that doesn't leak |
 | 31 | CWE-400/CWE-776 Uncontrolled resource consumption (YAML) | `POST /admin/import` (admin) | request body is read with no size cap and parsed with `yaml.v3`, which expands anchors/aliases; a small "billion laughs"-style document can exhaust CPU/memory | cap body size, disable alias expansion or use a safe loader |
 | 32 | CWE-400 Uncontrolled resource consumption (upload) | `POST /tickets/{id}/attachments` and `.../attachments/from-url` (with `save:true`) | no max size on the multipart body or the saved response; repeat uploads or point `from-url` at a huge/slow response to fill disk or hold connections open | cap upload size, cap `from-url` response size and timeout |
-| 33 | CWE-200/CWE-798 Sensitive information exposure (hard-coded credentials in the import sample) | `GET /api/v1/admin/import/sample`: the "Expected format" example for the YAML import is generated from the real seed users and includes their plaintext passwords and roles. The endpoint needs only a login, not the admin role (the Admin page is admin-only in the UI) | as `alice`, `GET /api/v1/admin/import/sample`: returns `admin/admin123`, `agent/agent123`, ... then log in as admin | serve a static fictional example, restrict to admin, never derive docs from live accounts |
+| 33 | CWE-200 Sensitive information exposure (account enumeration in the import sample) | `GET /api/v1/admin/import/sample`: the "Expected format" example for the YAML import is generated from the real seed users and lists their usernames, emails and roles. The endpoint needs only a login, not the admin role (the Admin page is admin-only in the UI) | as `alice`, `GET /api/v1/admin/import/sample`: returns the usernames and roles of `admin`, `agent` and `alice` | serve a static fictional example, restrict to admin, never derive docs from live accounts |
 
 ## Exploit chains
 

@@ -194,13 +194,14 @@ type importDoc struct {
 	} `yaml:"tickets"`
 }
 
-// importSample returns an example import document. Its users are the real seed accounts,
-// plaintext passwords included. Only a login is required, not the admin role.
+// importSample returns an example import document. Its users mirror the seed accounts
+// (the real seed passwords are random and never returned by the API).
+// Only a login is required, not the admin role.
 func importSample(w http.ResponseWriter, r *http.Request) {
 	var b strings.Builder
 	b.WriteString("# Example import document (users + tickets)\nusers:\n")
 	for _, u := range seedUsers {
-		fmt.Fprintf(&b, "  - username: %s\n    email: %s\n    full_name: %s\n    role: %s\n    password: %s\n", u[0], u[1], u[2], u[4], u[3])
+		fmt.Fprintf(&b, "  - username: %s\n    email: %s\n    full_name: %s\n    role: %s\n    password: REPLACE_ME\n", u[0], u[1], u[2], u[3])
 	}
 	b.WriteString("tickets:\n  - title: VPN not connecting\n    description: Cannot connect to corporate VPN since Monday.\n    priority: high\n    requester_id: \"3\"\n")
 	w.Header().Set("Content-Type", "application/x-yaml")

@@ -4,7 +4,7 @@ An **intentionally vulnerable** IT service-management portal (tickets, file atta
 
 > ⚠️ Test environments only. Never use real data or credentials. By default it listens on all interfaces (`0.0.0.0:8088`); set `ADDR=127.0.0.1:8088` to keep it local.
 
-The vulnerability catalogue is in [`agents/VULNERABILITIES.md`](agents/VULNERABILITIES.md) (it also lists the seed accounts). Deployment guidance is in [`README.production.md`](README.production.md) — note the stock build is **not safe for real production** without remediation.
+The vulnerability catalogue is in [`agents/VULNERABILITIES.md`](agents/VULNERABILITIES.md) (seed accounts are printed to the server log at seed time). Deployment guidance is in [`README.production.md`](README.production.md) — note the stock build is **not safe for real production** without remediation.
 
 ## What you need
 

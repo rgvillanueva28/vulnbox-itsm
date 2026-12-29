@@ -41,20 +41,9 @@ Open `http://127.0.0.1:8088` through a local tunnel or reverse proxy.
 
 On first start the application creates the database schema and seed data automatically.
 
-### Default seed accounts
+### Seed accounts
 
-A fresh or reset database contains these accounts:
-
-| Username | Password | Role |
-|---|---|---|
-| `admin` | `admin123` | admin |
-| `agent` | `agent123` | agent |
-| `dave` | `agent456` | agent |
-| `alice` | `password1` | user |
-| `bob` | `password2` | user |
-| `carol` | `welcome1` | user |
-
-These are well-known lab credentials. Never expose an instance where they are still usable.
+A fresh or reset database contains three accounts: `admin` (admin), `agent` (agent) and `alice` (user). Each gets a random 24-character password, generated at seed time and printed once to the server log as `[seed] account ... password: ...`. Copy them from the log on first start, or after `--reset`. No password is stored in the repository.
 
 ## Configuration
 

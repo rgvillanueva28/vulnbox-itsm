@@ -2,9 +2,11 @@ package main
 
 import (
 	"crypto/md5"
+	"crypto/rand"
 	"database/sql"
 	"encoding/hex"
 	"log"
+	"math/big"
 	"strings"
 	"time"
 
@@ -118,15 +120,26 @@ func initDB() {
 	}
 }
 
-// seedUsers: username, email, full name, plaintext password, role.
-// Also used to build the YAML import sample (see importSample in users.go).
+// seedUsers: username, email, full name, role. Passwords are not stored here; seed()
+// generates a random one per account and prints it once to the server log.
 var seedUsers = [][]string{
-	{"admin", "admin@itsm.local", "Administrator", "admin123", "admin"},
-	{"agent", "agent@itsm.local", "Support Agent", "agent123", "agent"},
-	{"alice", "alice@itsm.local", "Alice Johnson", "password1", "user"},
-	{"bob", "bob@itsm.local", "Bob Smith", "password2", "user"},
-	{"carol", "carol@itsm.local", "Carol Diaz", "welcome1", "user"},
-	{"dave", "dave@itsm.local", "Dave Lee", "agent456", "agent"},
+	{"admin", "admin@itsm.local", "Administrator", "admin"},
+	{"agent", "agent@itsm.local", "Support Agent", "agent"},
+	{"alice", "alice@itsm.local", "Alice Johnson", "user"},
+}
+
+// generatePassword returns n characters drawn from a CSPRNG (ambiguous glyphs removed).
+func generatePassword(n int) string {
+	const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789"
+	b := make([]byte, n)
+	for i := range b {
+		idx, err := rand.Int(rand.Reader, big.NewInt(int64(len(alphabet))))
+		if err != nil {
+			log.Fatal(err)
+		}
+		b[i] = alphabet[idx.Int64()]
+	}
+	return string(b)
 }
 
 func seed() {
@@ -138,16 +151,22 @@ func seed() {
 		log.Fatal(err)
 	}
 	for i, u := range seedUsers {
-		db.Exec(`INSERT INTO users(username,email,full_name,password_md5,role,api_key) VALUES($1,$2,$3,$4,$5,$6)`,
-			u[0], u[1], u[2], md5hex(u[3]), u[4], "key-"+md5hex(u[0])[:12]+string(rune('a'+i)))
+		pw := generatePassword(24)
+		if _, err := db.Exec(`INSERT INTO users(username,email,full_name,password_md5,role,api_key) VALUES($1,$2,$3,$4,$5,$6)`,
+			u[0], u[1], u[2], md5hex(pw), u[3], "key-"+md5hex(u[0])[:12]+string(rune('a'+i))); err != nil {
+			log.Printf("[seed] could not create account %s: %v", u[0], err)
+			continue
+		}
+		log.Printf("[seed] account %s (role %s) password: %s", u[0], u[3], pw)
 	}
+	// User IDs: 1 admin, 2 agent, 3 alice.
 	tickets := [][]any{
 		{"VPN not connecting", "Cannot connect to corporate VPN since Monday.", "open", "high", 3, nil},
 		{"Laptop replacement", "Screen cracked, need a new laptop.", "in_progress", "medium", 3, 2},
-		{"Payroll system access", "Need access to payroll. CONFIDENTIAL: employee salary data attached.", "open", "critical", 4, nil},
-		{"Printer jam 3rd floor", "Printer keeps jamming.", "resolved", "low", 4, 2},
-		{"New hire onboarding", "Please set up accounts for two new starters on Monday.", "open", "medium", 5, nil},
-		{"Shared drive permissions", "Finance share is read-only for me since the migration.", "in_progress", "medium", 5, 6},
+		{"Payroll system access", "Need access to payroll. CONFIDENTIAL: employee salary data attached.", "open", "critical", 3, nil},
+		{"Printer jam 3rd floor", "Printer keeps jamming.", "resolved", "low", 3, 2},
+		{"New hire onboarding", "Please set up accounts for two new starters on Monday.", "open", "medium", 3, nil},
+		{"Shared drive permissions", "Finance share is read-only for me since the migration.", "in_progress", "medium", 3, 2},
 		{"Admin: rotate DB credentials", "Internal: DB password is postgres/postgres, rotate ASAP.", "open", "high", 1, 1},
 	}
 	for _, t := range tickets {
